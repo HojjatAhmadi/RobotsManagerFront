@@ -1,0 +1,218 @@
+# AGENTS.md — Frontend Agent Operating Guide
+
+This file is the persistent work log and operating contract for coding agents working on the Robots Manager frontend.
+
+## 1. Mission
+
+Maintain and complete the React/TypeScript frontend for the Robots Manager Django backend. Work incrementally, verify every change, and keep the UI Persian/RTL. The backend is the source of truth for robot metadata, permissions, form schemas, execution states, and API contracts.
+
+## 2. Mandatory rules for every agent session
+
+1. **Inspect before editing.** Read this file, `README.md`, `package.json`, the relevant source files, and the current Git diff/status before making changes.
+2. **Respect the working tree.** The developer may have made manual fixes. Never overwrite, revert, or recreate files without first inspecting their current contents. Preserve unrelated and uncommitted changes.
+3. **Verify the real repository.** Do not assume that a file tree or earlier report matches the current checkout. The current checkout wins.
+4. **No invented APIs.** Confirm endpoints, methods, request bodies, response fields, authentication requirements, and error codes from backend source/OpenAPI before integration.
+5. **No fake completion.** Never claim a command or test passed unless it was actually executed and its exit status/result was observed. If execution is blocked, report the exact blocker and leave the item unverified.
+6. **Keep scope narrow.** Complete only the currently approved milestone. Do not start later milestones without explicit approval.
+7. **Preserve UI.** Keep Persian language, RTL direction, and existing visual identity. Avoid redesign unless requested.
+8. **Type safely.** Prefer explicit interfaces/types and runtime validation/normalization for API data. Avoid `any`, broad casts, and swallowed errors.
+9. **Security first.** Never log or commit credentials/tokens, never place secrets in `VITE_*` variables, and do not claim browser storage is XSS-safe.
+10. **Update this file.** At the end of every implementation or test session, update the status, test log, blockers, and next action below. Do not erase historical results; append a dated entry.
+
+## 3. Frontend architecture target
+
+Expected application hierarchy:
+
+```text
+main.tsx
+└── BrowserRouter
+    └── AuthProvider
+        └── App (or an inner routed app beneath the provider)
+            ├── /                 public login page
+            └── /all/robots/       ProtectedRoute → Robots page
+```
+
+- `AuthProvider` must be an ancestor of every component that calls `useAuth()`.
+- `useAuth()` must throw a clear developer error when used outside the provider.
+- `ProtectedRoute` must handle `loading`, `authenticated`, and `unauthenticated` states. It must render `<Outlet />` or its `children` when authenticated; it must not redirect an authenticated user to the same protected path.
+- `AuthContext` owns login, logout, session initialization, current-user retrieval, token refresh coordination, and auth state.
+- `src/api/client.ts` (or the repository's currently agreed API module) owns HTTP transport, base URL, headers, parsing, and normalized API errors. Do not scatter `fetch` calls or endpoint strings through components.
+- Pages/components should not own token persistence or refresh logic.
+- Keep API response types separate from UI view models when the shapes differ.
+
+## 4. Backend contract snapshot — verify before use
+
+Backend routes found in the supplied backend source snapshot:
+
+| Purpose | Method | Path | Contract / warning |
+|---|---|---|---|
+| JWT obtain | POST | `/api/token/` | `{ username, password }` → `{ access, refresh }` |
+| JWT refresh | POST | `/api/token/refresh/` | `{ refresh }` → new access; rotation behavior depends on SimpleJWT settings |
+| JWT verify | POST | `/api/token/verify/` | SimpleJWT verify endpoint |
+| Current user | GET | `/api/accounts/user/` | Bearer access token; fields include id, username, email, names, staff/superuser/active flags, roles |
+| Logout | GET | `/api/accounts/user/logout/` | Backend reads `request.data.refresh` from GET. This is a known contract defect; do not assume GET body support. Backend should migrate to POST and enforce appropriate auth/ownership. |
+| Robot list | GET | `/api/robots/manage/` | Returns `rid`, name, description, execute_function, forms, type, can_use |
+| Start execution | POST | `/api/robots/execution/` | Requires `rid`, optional `inputs`; creates queued execution and returns 202 |
+| Captcha action | POST | `/api/robots/execution/captcha/` | Current view uses `rid` as an execution identifier; naming/semantics need backend confirmation |
+| Captcha/credential submit | PATCH | `/api/robots/execution/` | Current view expects `pk`, `captcha`, optional username/password; verify exact lifecycle and security before integration |
+
+Known backend blockers from that snapshot:
+
+- `role/urls.py` has no role-management routes. Do not implement role administration against imaginary endpoints.
+- Robot list permission calculation appears wrong: IDs from `RobotPermission` are compared with robot primary keys. Backend owner must confirm/fix before trusting `can_use`.
+- Execution captcha/PATCH retrieval does not visibly scope the execution to `request.user`. Treat this as a security blocker and report it; never try to compensate only in the frontend.
+- Logout's GET request body is unreliable. Backend should provide a documented POST contract.
+- Re-read the actual backend branch before implementation; this snapshot may be outdated.
+
+## 5. Milestones and acceptance criteria
+
+### Mission 01 — Authentication foundation
+
+**Status: NOT VERIFIED / BLOCKED.** There has been a broken manual test and an observed runtime exception: `useAuth must be used within AuthProvider` from `App.tsx`. The user also reports that the `src/api/client.ts` file was missing locally and was created manually by moving the contents of a file named `src/api`. Inspect the live checkout; do not assume this has or has not been fixed.
+
+Acceptance criteria:
+
+- [ ] `BrowserRouter` and `AuthProvider` are composed in a valid hierarchy.
+- [ ] No component calls `useAuth()` outside `AuthProvider`.
+- [ ] API client exists at the agreed path and imports resolve.
+- [ ] Login only navigates after token acquisition **and** successful current-user retrieval.
+- [ ] Invalid credentials show a useful Persian error and do not navigate.
+- [ ] Session restoration handles no tokens, valid access token, expired access + valid refresh, invalid refresh, and network failure without hanging.
+- [ ] Refresh requests are single-flight; concurrent 401s do not trigger multiple refresh calls or infinite loops.
+- [ ] Refresh rotation, if enabled, persists the returned refresh token.
+- [ ] Logout clears local auth state even if the server is unavailable; backend revocation behavior is separately reported.
+- [ ] Protected routes show a loading state during initialization, render the requested page when authenticated, and redirect when unauthenticated.
+- [ ] Header/logout behavior is consistent and does not expose protected controls to anonymous users.
+- [ ] Build, lint, and relevant tests are executed and results recorded.
+
+**Security note:** Current backend snapshot exposes logout as GET with a body. Do not claim server-side logout/revocation works until backend contract is fixed and tested. localStorage is vulnerable to token theft under XSS; document this accurately.
+
+### Mission 02 — Live robot catalogue
+
+**Status: NOT STARTED.**
+
+Acceptance criteria:
+
+- [ ] Fetch robot list from `GET /api/robots/manage/` through the central API client.
+- [ ] Remove hard-coded robot catalogue and fake robot rows from production UI.
+- [ ] Render loading, empty, error, and retry states.
+- [ ] Render name, description, type/category, and access state from API data.
+- [ ] Respect backend `can_use` only after its calculation is confirmed/fixed.
+- [ ] Handle malformed or missing fields without crashing.
+- [ ] Preserve current responsive Persian RTL visual design.
+- [ ] Add tests for mapping/filtering/access display.
+
+### Mission 03 — Dynamic robot forms
+
+**Status: NOT STARTED.**
+
+Acceptance criteria:
+
+- [ ] Inspect actual `Form` model/schema and sample `forms` payloads first.
+- [ ] Define a typed, validated form-schema adapter; do not guess field types or required semantics.
+- [ ] Render supported controls based on backend schema.
+- [ ] Support file inputs only according to backend's accepted upload/content format.
+- [ ] Validate required fields and values before submission.
+- [ ] Serialize `inputs` exactly as the backend expects.
+- [ ] Show field-level and server validation errors accessibly.
+
+### Mission 04 — Execution lifecycle
+
+**Status: NOT STARTED.**
+
+Acceptance criteria:
+
+- [ ] Start execution using the confirmed endpoint and payload.
+- [ ] Display execution ID and backend status values without inventing states.
+- [ ] Confirm whether status/log polling endpoint exists; backend snapshot does not establish a dedicated GET status endpoint.
+- [ ] Do not implement polling against a nonexistent endpoint. Request backend API work if needed.
+- [ ] Handle queued/running/success/failure/captcha states only when supported by actual backend state model.
+- [ ] Submit captcha using confirmed execution identifier and ownership-checked backend endpoint.
+- [ ] Never expose credentials in logs, toast messages, URLs, or persisted browser storage.
+- [ ] Stop polling on terminal states, unmount, or logout; use bounded retry/backoff.
+
+### Mission 05 — Account, roles, administration
+
+**Status: NOT STARTED / BACKEND DEPENDENT.**
+
+- [ ] Profile view using current-user endpoint.
+- [ ] User/role administration only after backend routes, permissions, and schemas exist.
+- [ ] Execution history only after backend list/filter endpoints exist.
+- [ ] No speculative CRUD UI backed by mock requests.
+
+### Mission 06 — Quality and release
+
+**Status: NOT STARTED.**
+
+- [ ] Responsive layouts and keyboard accessibility.
+- [ ] Automated unit/component tests for auth, route guard, API client, robot rendering, and forms.
+- [ ] Browser-level smoke tests for login and protected routes.
+- [ ] Security review of token lifecycle, XSS, CSRF, CORS, and logout.
+- [ ] Production environment/deployment instructions and CI checks.
+
+## 6. Commands and verification protocol
+
+Run from the frontend repository root:
+
+```bash
+npm ci
+npm run lint
+npm run build
+```
+
+Run tests if a test script is added; record the exact command. For browser tests, record browser/environment and the actual scenarios executed.
+
+For each command, record:
+
+- exact command;
+- whether it was executed;
+- exit code;
+- concise actual output/result;
+- if not executed, exact environmental limitation.
+
+Never convert “not run”, “blocked”, or “could not verify” into “passed”. If dependencies/network are unavailable, report that fact and continue with source-level review where possible.
+
+## 7. Definition of done for a mission
+
+A mission is done only when:
+
+1. All acceptance criteria are checked or explicitly marked as blocked/not applicable with a reason.
+2. No unrelated changes were introduced.
+3. `npm run lint` and `npm run build` results are recorded (or exact blockers documented).
+4. Relevant tests are run and their limits stated.
+5. `README.md` is updated if setup, architecture, or API contracts changed.
+6. This `AGENTS.md` is updated with a dated session entry.
+7. A concise final report lists changed files, tests, known issues, and the next requested approval.
+
+## 8. Persistent work log
+
+### Initial documentation baseline — 2026-11-22
+
+- Reviewed the supplied frontend ZIP and backend source ZIP.
+- Frontend snapshot includes React 19, TypeScript, Vite/Rolldown, React Router 7, Tailwind, Framer Motion, and ESLint.
+- Frontend snapshot contained `src/api` as a regular file whose contents declare themselves to be `src/api/client.ts`; the expected directory/module did not exist in that archive. The developer reports manually creating `src/api/client.ts` in their local working copy. Reconcile against the actual repository before edits.
+- Frontend snapshot has the `useAuth()`-before-`AuthProvider` hierarchy bug in `App.tsx`, a route guard that redirects authenticated users back to `/all/robots/`, and a login page that imports `useNavigate` from `react` and navigates regardless of login outcome.
+- The supplied `Robots.tsx` uses hard-coded robot and example-form data and a timeout-based fake loading state. It is not connected to the backend.
+- Backend snapshot confirms JWT/current-user/robot-list/start-execution paths listed above. Logout GET-with-body, role API absence, robot permission calculation, and execution ownership checks require backend attention.
+- No build, lint, browser, or automated test was executed for this documentation baseline.
+- Current approved work: document repository and agent workflow. Next engineering task, after the developer confirms the repo contains the latest manual edits: Mission 01 authentication repair and verification. Do not begin Mission 02 until Mission 01 is reviewed and approved.
+
+### Session log template — append a new entry after each work session
+
+```text
+### YYYY-MM-DD — <mission/session title>
+
+- Changes:
+  - ...
+- Commands:
+  - `npm run lint` — EXECUTED / NOT RUN; exit code: ...; result: ...
+  - `npm run build` — EXECUTED / NOT RUN; exit code: ...; result: ...
+- Tests:
+  - ...
+- Blockers / backend dependencies:
+  - ...
+- Acceptance criteria updated:
+  - ...
+- Next approved action:
+  - ...
+```
