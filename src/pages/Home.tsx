@@ -1,7 +1,8 @@
 import Header from '../components/header';
 import FormInput from '../components/form-input';
 import BaseButton from '../components/base-button';
-import { useState, useNavigate } from 'react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Home() {
