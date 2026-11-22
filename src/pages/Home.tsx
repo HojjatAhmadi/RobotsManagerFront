@@ -3,10 +3,9 @@ import FormInput from '../components/form-input';
 import BaseButton from '../components/base-button';
 import { useState, useNavigate } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { toastComp } from '../components/toast/toast-comp';
 
 export default function Home() {
-  const { login, isLoading, error, user } = useAuth();
+  const { login, isLoading, error } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -29,26 +28,24 @@ export default function Home() {
         <div className="row-center relative w-100 h-[100vh] flex justify-center items-center p-2 z-10 text-white">
           <div className="w-1/2 h-[80%] flex flex-col justify-center items-center gap-3">
             <h1>
-              <strong>به برنامه ي مدیریت ربات خوش آمدید</strong>
+              <strong>به برنامه‌ی مدیریت ربات خوش آمدید</strong>
             </h1>
-            <p>این وب سایت ربات های مختلفی برای سامانه های دانشگاه آزاد طراحی کرده است.</p>
+            <p>این وب‌ sites ربات‌های مختلفی برای سامانه‌های دانشگاه آزاد طراحی شده است.</p>
 
-            <form
-              className="bg-white w-[80%] h-max rounded shadow text-black p-3 flex flex-col justify-center items-center gap-3"
-            >
+            <form className="bg-white w-[80%] h-max rounded shadow text-black p-3 flex flex-col justify-center items-center gap-3">
               <h2>
-                <strong>برای استفاده از سامانه وارد حساب کاربری خود شويد</strong>
+                <strong>برای استفاده از سامانه وارد حساب کاربری خود شوید</strong>
               </h2>
 
               <FormInput
                 name="username"
-                label="نام کاربري"
+                label="نام کاربری"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
               />
               <FormInput
                 name="password"
-                label="كوريج"
+                label="کرده"
                 value={password}
                 type="password"
                 onChange={(e) => setPassword(e.target.value)}
@@ -67,6 +64,7 @@ export default function Home() {
             <p>Welcome, {user?.name || 'Guest'} </p>
           </div>
         </div>
+      </div>
     </>
   );
 }
