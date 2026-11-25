@@ -1,49 +1,51 @@
-import React, {useState} from "react";
-import {Download, HelpCircle, Play} from "lucide-react";
-import {AnimatePresence, motion} from "framer-motion";
+import { useState } from "react";
+import { Download, HelpCircle, Play } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import GlassRobotButton from "../components/glass-robot.tsx";
 import '../css/robots.css'
 import FormInput from "../components/form-input.tsx";
 import Modal from '../components/modal.tsx'
+import type { ReactNode } from 'react';
 
 export default function Robots() {
-    const [activeRobot, setActiveRobot] = useState(null);
+    const [activeRobot, setActiveRobot] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [robotStartM, setrobotStartM] = useState(false)
-    const [robotContext, setRobotContext] = useState(null);
+    const [robotContext, setRobotContext] = useState<ReactNode | null>(null);
 
 
     const robots = [
-        {id: 2, name: "پذیرش", icon: <HelpCircle size={34}/>, description: 'ربات های پذیرش', locked: false},
+        { id: 2, name: "پذیرش", icon: <HelpCircle size={34} />, description: 'ربات های پذیرش', locked: false },
         {
             id: 3,
             name: "آموزشیار",
-            icon: <Download size={34}/>,
+            icon: <Download size={34} />,
             description: 'ربات های مربوط به بخش آموزشیار',
             locked: true
         },
     ];
     const exampleData = [
-        {id: 1, name: "ثبت نمره", description: "توضیحات ربات"},
+        { id: 1, name: "ثبت نمره", description: "توضیحات ربات" },
     ];
 
-    const robotStart = (id) => {
-        const current_row = robots[id - 1]; // ← اساسی‌ترین اشتباهت اینجاست! توضیح میدم
+    const robotStart = (id: number) => {
+        const current_row = robots[id - 1];
         const fiels_robots = [
-            {name: "file_upload", label: "اکسل ورودی", type: 'file'},
-            {name: "nimsal", label: "نیمسال ورودی", type: 'number'},
+            { name: "file_upload", label: "اکسل ورودی", type: 'file' },
+            { name: "nimsal", label: "نیمسال ورودی", type: 'number' },
         ];
 
         setRobotContext(
             <div>
-                <p>{current_row.description}</p>
+                <p>{current_row?.description}</p>
 
                 {fiels_robots.map((row) => (
                     <FormInput
                         key={row.name}
                         name={row.name}
                         label={row.label}
-                        max_size={row.type === 'file'? 5 : 0}
+                        value=""
+                        max_size={row.type === 'file' ? 5 : 0}
                         type={row.type}
                     />
                 ))}
@@ -62,7 +64,6 @@ export default function Robots() {
                         robot={r}
                         active={activeRobot === r.id}
                         onClick={() => {
-                            // @ts-ignore
                             setActiveRobot(r.id);
                             setIsLoading(true);
                             setTimeout(() => setIsLoading(false), 1500);
@@ -76,10 +77,10 @@ export default function Robots() {
             <AnimatePresence>
                 {activeRobot && (
                     <motion.div
-                        initial={{opacity: 0, y: 20}}
-                        animate={{opacity: 1, y: 0}}
-                        exit={{opacity: 0, y: 20}}
-                        transition={{duration: 0.35}}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 20 }}
+                        transition={{ duration: 0.35 }}
                         className="table-center bg-white/10 backdrop-blur-xl p-6 rounded-xl border border-white/20 shadow-xl"
                     >
                         <h2 className="text-xl text-white mb-4 font-semibold">
@@ -121,9 +122,9 @@ export default function Robots() {
                                 {exampleData.map((row) => (
                                     <motion.tr
                                         key={row.id}
-                                        initial={{opacity: 0, x: -20}}
-                                        animate={{opacity: 1, x: 0}}
-                                        transition={{delay: row.id * 0.05}}
+                                        initial={{ opacity: 0, x: -20 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        transition={{ delay: row.id * 0.05 }}
                                         className="border-b border-white/10 hover:bg-white/5 transition"
                                     >
                                         <td className="py-2 text-center">{row.id}</td>
@@ -134,7 +135,7 @@ export default function Robots() {
                                                     robotStart(row.id)
                                                 }}
                                                 className="p-2 bg-green-500/30 hover:bg-green-500/50 rounded-lg transition">
-                                                <Play size={20}/>
+                                                <Play size={20} />
                                             </button>
                                         </td>
                                         <Modal
