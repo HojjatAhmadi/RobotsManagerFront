@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function Home() {
-  const { login, isLoading, error } = useAuth();
+  const { user, login, isLoading, error } = useAuth();
   const navigate = useNavigate();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -16,7 +16,7 @@ export default function Home() {
     try {
       await login(username, password);
       navigate('/all/robots/');
-    } catch (err) {
+    } catch {
       // login already handles error display via error state
     }
   };
@@ -42,14 +42,14 @@ export default function Home() {
                 name="username"
                 label="نام کاربری"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(value) => setUsername(typeof value === 'string' ? value : '')}
               />
               <FormInput
                 name="password"
                 label="کرده"
                 value={password}
                 type="password"
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(value) => setPassword(typeof value === 'string' ? value : '')}
               />
 
               <BaseButton
@@ -62,7 +62,7 @@ export default function Home() {
             </form>
           </div>
           <div className="w-1/2 h-[80%] flex justify-center items-center">
-            <p>Welcome, {user?.name || 'Guest'} </p>
+            <p>Welcome, {(user?.name as string) || 'Guest'} </p>
           </div>
         </div>
       </div>
