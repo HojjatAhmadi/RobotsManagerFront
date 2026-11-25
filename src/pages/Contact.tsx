@@ -1,5 +1,7 @@
 import Header from '../components/header';
 import { useState } from 'react';
+import FormInput from '../components/form-input';
+import BaseButton from '../components/base-button';
 
 export default function Contact() {
   const [name, setName] = useState('');
@@ -34,14 +36,14 @@ export default function Contact() {
                 name="name"
                 label="نام"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(value) => setName(typeof value === 'string' ? value : '')}
               />
               <FormInput
                 name="email"
                 label="ایمیل"
                 value={email}
                 type="email"
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(value) => setEmail(typeof value === 'string' ? value : '')}
               />
               <FormInput
                 name="message"
@@ -49,7 +51,7 @@ export default function Contact() {
                 value={message}
                 type="text"
                 rows={4}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(value) => setMessage(typeof value === 'string' ? value : '')}
               />
 
               <BaseButton
