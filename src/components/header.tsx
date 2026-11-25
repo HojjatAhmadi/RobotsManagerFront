@@ -1,4 +1,4 @@
-import React, { useState, useContext } from 'react';
+import { useState } from 'react';
 import { Download, HelpCircle } from 'lucide-react';
 import Modal from './modal.tsx';
 import { useAuth } from '../contexts/AuthContext';
