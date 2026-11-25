@@ -1,20 +1,13 @@
 import { useState } from 'react';
 
-export default function ToastContainer() {
-  const [messages, setMessages] = useState([]);
-  const [autoCloseTimer, setAutoCloseTimer] = useState<number | null>(null);
+interface Message {
+  id: number;
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
 
-  const addMessage = (message: string, type: 'success' | 'error' | 'info' = 'info', duration: number = 5000) => {
-    const id = Date.now();
-    setMessages(prev => [...prev, { id, message, type }]);
-    if (type !== 'info') {
-      const timeout = setTimeout(() => {
-        setMessages(prev => prev.filter(m => m.id !== id));
-        setAutoCloseTimer(null);
-      }, duration);
-      setAutoCloseTimer(timeout);
-    }
-  };
+export default function ToastContainer() {
+  const [messages, setMessages] = useState<Message[]>([]);
 
   return (
     <div className="fixed bottom-0 right-0 p-4 z-50">
@@ -26,6 +19,7 @@ export default function ToastContainer() {
             msg.type === 'error' ? 'bg-red-600 text-white' :
             'bg-blue-600 text-white'
           }`}
+        >
           {msg.type === 'info' && (
             <button
               onClick={() => setMessages(prev => prev.filter(m => m.id !== msg.id))}
@@ -35,7 +29,7 @@ export default function ToastContainer() {
             </button>
           )}
         </div>
-      </div>
+      ))}
     </div>
   );
 }
