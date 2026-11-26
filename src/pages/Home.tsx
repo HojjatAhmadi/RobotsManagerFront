@@ -1,3 +1,4 @@
+// src/pages/Home.tsx
 import Header from '../components/header';
 import FormInput from '../components/form-input';
 import BaseButton from '../components/base-button';
@@ -12,12 +13,15 @@ export default function Home() {
   const [password, setPassword] = useState('');
 
   const handleLogin = async () => {
-    if (!username || !password) return;
+    if (!username || !password) {
+      alert('لطفاً نام کاربری و کلمه عبور را وارد کنید');
+      return;
+    }
     try {
       await login(username, password);
       navigate('/all/robots/');
-    } catch {
-      // login already handles error display via error state
+    } catch (err) {
+      alert(`Login failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
   };
 
@@ -46,7 +50,7 @@ export default function Home() {
               />
               <FormInput
                 name="password"
-                label="کرده"
+                label="کلمه عبور"
                 value={password}
                 type="password"
                 onChange={(value) => setPassword(typeof value === 'string' ? value : '')}
