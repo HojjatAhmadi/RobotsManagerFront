@@ -6,7 +6,7 @@ const API_PATH = 'api';
 const apiClient = {
   // Login and get tokens
   async login(username: string, password: string) {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/token/`, {
+    const response = await fetch(`${API_BASE_URL}/${API_PATH}/token/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

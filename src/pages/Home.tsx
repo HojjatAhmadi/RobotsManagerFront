@@ -2,7 +2,7 @@
 import Header from '../components/header';
 import FormInput from '../components/form-input';
 import BaseButton from '../components/base-button';
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -12,7 +12,10 @@ export default function Home() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleLogin = async () => {
+  const handleLogin = async (
+      event: React.FormEvent<HTMLFormElement>
+  ) => {
+    event.preventDefault();
     if (!username || !password) {
       alert('لطفاً نام کاربری و کلمه عبور را وارد کنید');
       return;
