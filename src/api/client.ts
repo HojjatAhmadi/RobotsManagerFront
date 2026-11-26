@@ -25,7 +25,7 @@ const apiClient = {
 
   // Refresh token
   async refreshToken(refresh: string) {
-    const response = await fetch(`${API_BASE_URL}${API_PATH}/token/refresh/`, {
+    const response = await fetch(`${API_BASE_URL}/${API_PATH}/token/refresh/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -72,6 +72,20 @@ const apiClient = {
       const errorData = await response.json().catch(() => ({}));
       throw new Error(errorData.detail || 'Logout failed');
     }
+  },
+
+  // Get robots
+  async getRobots() {
+    const response = await fetch(`${API_BASE_URL}${API_PATH}/robots/manage/`, {
+      method: 'GET',
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || 'Failed to fetch robots');
+    }
+
+    return await response.json(); // robot list
   },
 
   // Simple token storage helpers (to be used by auth context)

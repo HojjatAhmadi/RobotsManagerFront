@@ -50,7 +50,7 @@
 	    }
 	  }, []);
 
-	  const login = async (username: string, password: string) => {
+	  const login = useCallback(async (username: string, password: string) => {
 	    setIsLoading(true);
 	    setError(null);
 	    try {
@@ -65,9 +65,9 @@
 	    } finally {
 	      setIsLoading(false);
 	    }
-	  };
+	  }, []);
 
-	  const logout = async () => {
+	  const logout = useCallback(async () => {
 	    setIsLoading(true);
 	    setError(null);
 	    try {
@@ -83,27 +83,27 @@
 	    } finally {
 	      setIsLoading(false);
 	    }
-	  };
+	  }, [refreshToken]);
 
-	  const refreshSession = async () => {
-	    setIsLoading(true);
-	    setError(null);
-	    try {
-	      if (refreshToken) {
-	        const data = await apiClient.refreshToken(refreshToken);
-	        setAccessToken(data.access);
-	        setRefreshToken(data.refresh);
-	        apiClient.storeTokens(data.access, data.refresh);
-	        setUser(null); // will refetch
-	        const userData = await apiClient.getCurrentUser(data.access);
-	        setUser(userData);
-	      }
-	    } catch (err) {
-	      setError(err instanceof Error ? err.message : 'Session refresh failed');
-	    } finally {
-	      setIsLoading(false);
-	    }
-	  };
+	  const refreshSession = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      if (refreshToken) {
+        const data = await apiClient.refreshToken(refreshToken);
+        setAccessToken(data.access);
+        setRefreshToken(data.refresh);
+        apiClient.storeTokens(data.access, data.refresh);
+        setUser(null); // will refetch
+        const userData = await apiClient.getCurrentUser(data.access);
+        setUser(userData);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Session refresh failed');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [refreshToken]);
 
 	  // Effect to keep user in sync when access token changes
 	  useEffect(() => {
@@ -121,7 +121,7 @@
 	    } else {
 	      setUser(null);
 	    }
-	  }, [accessToken]);
+	  }, [accessToken, logout, refreshSession, refreshToken]);
 
 	  return (
 	    <AuthContext.Provider

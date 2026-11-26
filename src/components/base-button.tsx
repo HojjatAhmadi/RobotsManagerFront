@@ -10,7 +10,7 @@ export default function BaseButton({ isLoading = false, children, ...props }: Ba
     return (
         <button
             {...props}
-            className="button relative rounded px-4 py-2 text-white rounded-md flex items-center justify-center disabled:opacity-60"
+            className="button bg-primary relative px-4 py-2 text-white rounded-md flex items-center justify-center disabled:opacity-60"
             // disabled={isLoading[0] || props.disabled}
 
         >

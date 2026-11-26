@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Download, HelpCircle, Play } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import GlassRobotButton from "../components/glass-robot.tsx";
@@ -10,23 +10,27 @@ import type { ReactNode } from 'react';
 export default function Robots() {
     const [activeRobot, setActiveRobot] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [robotStartM, setrobotStartM] = useState(false)
+    const [robotStartM, setrobotStartM] = useState(false);
     const [robotContext, setRobotContext] = useState<ReactNode | null>(null);
+    const [robots, setRobots] = useState<Robot[]>([]);
+    const [error, setError] = useState<string | null>(null);
 
+    useEffect(() => {
+        const fetchRobots = async () => {
+            try {
+                setIsLoading(true);
+                setError(null);
+                const data = await apiClient.getRobots();
+                setRobots(data);
+            } catch (err) {
+                setError(err instanceof Error ? err.message : 'Failed to fetch robots');
+            } finally {
+                setIsLoading(false);
+            }
+        };
 
-    const robots = [
-        { id: 2, name: "پذیرش", icon: <HelpCircle size={34} />, description: 'ربات های پذیرش', locked: false },
-        {
-            id: 3,
-            name: "آموزشیار",
-            icon: <Download size={34} />,
-            description: 'ربات های مربوط به بخش آموزشیار',
-            locked: true
-        },
-    ];
-    const exampleData = [
-        { id: 1, name: "ثبت نمره", description: "توضیحات ربات" },
-    ];
+        fetchRobots();
+    }, []);
 
     const robotStart = (id: number) => {
         const current_row = robots[id - 1];
@@ -54,6 +58,57 @@ export default function Robots() {
 
         setrobotStartM(true);
     };
+
+    if (error) {
+        return (
+            <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
+                <div className="flex gap-6 robots-btn-list flex-wrap justify-center items-center">
+                    <GlassRobotButton
+                        robot={{ id: 0, name: "خطا", icon: <HelpCircle size={34} />, description: error, locked: false }}
+                        active={false}
+                        onClick={() => {}}
+                        description={error}
+                        locked={false}
+                    />
+                </div>
+                <div className="text-center py-10">
+                    <p className="text-xl text-red-500">{error}</p>
+                    <button
+                        onClick={fetchRobots}
+                        className="mt-4 bg-green-500/30 hover:bg-green-500/50 rounded-lg px-4 py-2"
+                    >
+                        Retry
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    if (isLoading) {
+        return (
+            <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
+                <div className="flex gap-6 robots-btn-list flex-wrap justify-center items-center">
+                    {robots.map((r) => (
+                        <GlassRobotButton
+                            key={r.id}
+                            robot={r}
+                            active={activeRobot === r.id}
+                            onClick={() => {
+                                setActiveRobot(r.id);
+                                setIsLoading(true);
+                                setTimeout(() => setIsLoading(false), 1500);
+                            }}
+                            description={r.description}
+                            locked={r.locked}
+                        />
+                    ))}
+                </div>
+                <div className="w-full py-10 flex justify-center">
+                    <div className="w-32 h-32 border-4 border-white/20 rounded-full border-t-8 border-green-500 animate-spin" />
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
@@ -93,17 +148,17 @@ export default function Robots() {
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"
                                      preserveAspectRatio="xMidYMid" width="150" height="150"
                                      style={{
-                                         shapeRendering: "auto",
-                                         display: "block",
-                                         background: "rgba(210, 211, 212, 0)",
+                                     shapeRendering: "auto",
+                                     display: "block",
+                                     background: "rgba(210, 211, 212, 0)",
                                      }}
                                 >
                                     <g>
                                         <circle stroke-dasharray="164.93361431346415 56.97787143782138" r="35"
-                                                stroke-width="10" stroke="#ffffff" fill="none" cy="50" cx="50">
+                                            stroke-width="10" stroke="#ffffff" fill="none" cy="50" cx="50">
                                             <animateTransform keyTimes="0;1" values="0 50 50;360 50 50" dur="1s"
-                                                              repeatCount="indefinite" type="rotate"
-                                                              attributeName="transform"></animateTransform>
+                                                                      repeatCount="indefinite" type="rotate"
+                                                                      attributeName="transform"></animateTransform>
                                         </circle>
                                         <g></g>
                                     </g>
@@ -119,7 +174,7 @@ export default function Robots() {
                                 </tr>
                                 </thead>
                                 <tbody>
-                                {exampleData.map((row) => (
+                                {robots.map((row) => (
                                     <motion.tr
                                         key={row.id}
                                         initial={{ opacity: 0, x: -20 }}
@@ -133,11 +188,11 @@ export default function Robots() {
                                             <button
                                                 onClick={() => {
                                                     robotStart(row.id)
+                                                    setActiveRobot(row.id);
                                                 }}
                                                 className="p-2 bg-green-500/30 hover:bg-green-500/50 rounded-lg transition">
-                                                <Play size={20} />
-                                            </button>
-                                        </td>
+                                            <Play size={20} />
+                                        </button>
                                         <Modal
                                             isOpen={robotStartM}
                                             onClose={() => setrobotStartM(false)}
@@ -149,7 +204,6 @@ export default function Robots() {
                                 </tbody>
                             </table>
                         )}
-
                     </motion.div>
                 )}
             </AnimatePresence>
