@@ -1,0 +1,10 @@
+@media only screen and (max-width: 768px) {
+    .row-center {
+        flex-direction: column !important;
+    }
+
+    .row-center>div {
+        width: 100% !important;
+        height: 50% !important;
+    }
+}
