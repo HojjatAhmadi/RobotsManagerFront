@@ -115,6 +115,8 @@ main.tsx
 
 `useAuth()` must only be called by components rendered beneath `AuthProvider`. The provider should own the authentication lifecycle: initialization, login, current-user retrieval, refresh serialization, logout, and error state. `ProtectedRoute` should show an initialization state while auth is unresolved, render its nested route when authenticated, and redirect unauthenticated users to `/`.
 
+The central API client coordinates concurrent refresh attempts through one shared operation. On an authenticated request's first `401`, it reuses an access token already refreshed by another request or refreshes the current stored refresh token, persists the returned token pair, and retries the failed request once. It does not retry the refresh endpoint; a refresh `401` or malformed rotated-token response clears the invalid local token pair.
+
 ### Token storage
 
 The current implementation snapshot uses `localStorage` for both access and refresh tokens. This is convenient for persistence but exposes tokens to JavaScript and therefore to token theft if an XSS vulnerability exists. Do not describe `localStorage` as secure. Prefer a backend-supported HttpOnly, Secure, SameSite refresh-token cookie architecture where feasible; this requires coordinated backend changes and CSRF protections. Never log, commit, or expose tokens or credentials.
