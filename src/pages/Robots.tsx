@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, HelpCircle, Play } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import GlassRobotButton from "../components/glass-robot.tsx";
 import apiClient from "../api/client";
 import '../css/robots.css'
 import FormInput from "../components/form-input.tsx";
 import Modal from '../components/modal.tsx'
 import type { ReactNode } from 'react';
+import { useAuth } from "../contexts/AuthContext";
 
 interface Robot {
     id: number;
@@ -51,6 +53,8 @@ function mapRobots(data: unknown): Robot[] {
 }
 
 export default function Robots() {
+    const { logout } = useAuth();
+    const navigate = useNavigate();
     const [activeRobot, setActiveRobot] = useState<number | null>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [robotStartM, setrobotStartM] = useState(false);
@@ -74,6 +78,23 @@ export default function Robots() {
     useEffect(() => {
         void fetchRobots();
     }, [fetchRobots]);
+
+    const handleLogout = useCallback(async () => {
+        await logout();
+        navigate('/', { replace: true });
+    }, [logout, navigate]);
+
+    const logoutButton = (
+        <div className="w-full flex justify-end px-4" dir="rtl">
+            <button
+                type="button"
+                onClick={() => void handleLogout()}
+                className="p-2 bg-green-500/30 hover:bg-green-500/50 rounded-lg text-white transition"
+            >
+                خروج
+            </button>
+        </div>
+    );
 
     const robotStart = (id: number) => {
         const current_row = robots.find((robot) => robot.id === id);
@@ -105,6 +126,7 @@ export default function Robots() {
     if (error) {
         return (
             <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
+                {logoutButton}
                 <div className="flex gap-6 robots-btn-list flex-wrap justify-center items-center">
                     <GlassRobotButton
                         robot={{ id: 0, name: "خطا", icon: <HelpCircle size={34} />, description: error, locked: false }}
@@ -130,6 +152,7 @@ export default function Robots() {
     if (isLoading) {
         return (
             <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
+                {logoutButton}
                 <div className="flex gap-6 robots-btn-list flex-wrap justify-center items-center">
                     {robots.map((r) => (
                         <GlassRobotButton
@@ -155,6 +178,7 @@ export default function Robots() {
 
     return (
         <div className="w-full min-h-screen flex flex-col items-center gap-10 py-10 relative bg-primary">
+            {logoutButton}
             <div className="flex gap-6 robots-btn-list flex-wrap justify-center items-center">
                 {robots.map((r) => (
                     <GlassRobotButton
