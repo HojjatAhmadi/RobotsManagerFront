@@ -335,3 +335,21 @@ A mission is done only when:
   - Mission 05 execution-history slice is implemented; profile/admin work remains blocked.
 - Next approved action:
   - Complete full verification, backend contract tests, final review, and individual commits before branch finish.
+
+### 2026-11-29 — Final dynamic execution verification
+
+- Changes:
+  - Finalized verification evidence for the dynamic robot forms, execution queueing, and history mission.
+- Commands:
+  - `node --test tests/robot-execution-api.test.mjs tests/robot-execution-form.test.mjs tests/auth-refresh.test.mjs tests/robots-page-import.test.mjs` — EXECUTED; exit code: 0; 16 tests passed.
+  - `npm run build` — EXECUTED; exit code: 2; blocked by the existing `src/pages/Home.tsx:64` button/form event-handler type mismatch.
+  - `npm run lint` — EXECUTED; exit code: 1; blocked by the existing `src/contexts/AuthContext.tsx:161` fast-refresh export rule.
+  - Targeted ESLint for `src/api/robot-types.ts`, `src/api/client.ts`, the three form components, and `src/pages/Robots.tsx` — EXECUTED; exit code: 0.
+  - Backend execution tests — NOT VERIFIED; `python manage.py test ...` exited 1 because the local Python environment has no `rest_framework` module.
+  - Browser smoke — EXECUTED with mock APIs at `http://127.0.0.1:5175/all/robots/`; protected render, locked row, empty form, validation, queued toast, and modal close were observed.
+- Blockers:
+  - The build and full lint are blocked by unrelated existing source issues listed above.
+  - Live backend credentials and Django `djangorestframework` environment remain unavailable for live/backend verification.
+- Acceptance criteria updated:
+  - Full focused frontend suite passes and all mission files are committed separately on `feature/dynamic-robot-forms-history`.
+  - Browser verification is limited to safe API mocks; real login/multipart/captcha remain unverified.
