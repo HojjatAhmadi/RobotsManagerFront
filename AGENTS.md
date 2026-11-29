@@ -244,3 +244,33 @@ A mission is done only when:
   - Real login and browser Network behavior remain unverified; Mission 01 is not marked complete.
 - Next approved action:
   - Verify one real login and refresh cycle in the browser against the backend after the existing `Robots.tsx` build blocker is addressed; do not start a later milestone.
+
+### 2026-11-29 — Robots page compile and protected route
+
+- Changes:
+  - Fixed the missing closing table cell in `src/pages/Robots.tsx`, imported the API client, defined/validated the page view model against the backend's `rid`, `name`, `description`, and numeric `can_use` (`0`/`1`) fields, and moved the retryable fetch callback into component scope.
+  - Used robot IDs for row lookup rather than assuming IDs are sequential.
+  - Adjusted `ApiError.status` in `src/api/client.ts` to a regular field so it complies with the project's `erasableSyntaxOnly` TypeScript option.
+  - Added `tests/robots-page-import.test.mjs`, which loads both the Robots page and App through Vite's SSR module loader.
+  - Existing uncommitted `src/App.tsx` changes already import Robots and nest it under `ProtectedRoute`; they were inspected, left untouched, and verified in the browser.
+- Root cause evidence:
+  - Before the fix, Vite/OXC reported `Expected corresponding JSX closing tag for 'td'` at `src/pages/Robots.tsx:205`, pointing to the unclosed `<td>` opened at line 187.
+  - After the JSX fix, the shared browser page showed `Invalid robots response`; the live backend returns `can_use` as integer `1`/`0`, not boolean. The adapter now validates and maps that actual contract.
+- Commands:
+  - `node --test tests/robots-page-import.test.mjs` — EXECUTED; first failed on the Vite JSX parser error, then passed after the fix.
+  - `node --test tests/robots-page-import.test.mjs tests/auth-refresh.test.mjs` — EXECUTED; exit code: 0; six tests passed. Vite emitted a non-fatal WebSocket-port-in-use warning when test servers overlapped.
+  - `npx tsc --noEmit --target es2022 --lib 'es2022,dom,dom.iterable' --module esnext --moduleResolution bundler --strict --skipLibCheck --jsx react-jsx --allowImportingTsExtensions --types vite/client src/pages/Robots.tsx src/api/client.ts` — EXECUTED; exit code: 0.
+  - `npx eslint src/pages/Robots.tsx src/api/client.ts` — EXECUTED; exit code: 0.
+  - `npm run build` — EXECUTED; exit code: 2; the Robots module parse/type errors are gone, but the project build remains blocked by the existing `src/pages/Home.tsx:64` click-handler type mismatch.
+  - `npm run lint` — EXECUTED; exit code: 1; the remaining failure is `react-refresh/only-export-components` in `src/contexts/AuthContext.tsx`.
+  - `git diff --check` — EXECUTED; exit code: 0.
+- Browser verification:
+  - EXECUTED using the shared browser page at `http://localhost:5173/all/robots/`. After reload, the page rendered the Robots item named `Test` rather than the prior error state. This confirms the nested route and page render in that browser session.
+- Blockers:
+  - Full build remains blocked by the unrelated Home handler type error; full lint remains blocked by the AuthContext export rule. Neither file was modified in this mission.
+  - The existing user modification to `src/App.tsx` is preserved and must not be staged or committed as part of this task.
+- Acceptance criteria updated:
+  - Robots/App modules compile through Vite, focused page/API typecheck and lint pass, and the protected route renders in the shared browser.
+  - Overall project build is not fully green because of the separate Home type error.
+- Next approved action:
+  - Address the Home type error in a separately approved task if a clean full-project build is required.
