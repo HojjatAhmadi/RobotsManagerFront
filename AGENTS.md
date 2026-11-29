@@ -68,7 +68,7 @@ Known backend blockers from that snapshot:
 
 ### Mission 01 — Authentication foundation
 
-**Status: NOT VERIFIED / BLOCKED.** There has been a broken manual test and an observed runtime exception: `useAuth must be used within AuthProvider` from `App.tsx`. The user also reports that the `src/api/client.ts` file was missing locally and was created manually by moving the contents of a file named `src/api`. Inspect the live checkout; do not assume this has or has not been fixed.
+**Status: PARTIALLY VERIFIED — refresh lifecycle regression fixed; overall auth foundation remains NOT VERIFIED.** There has been a broken manual test and an observed runtime exception: `useAuth must be used within AuthProvider` from `App.tsx`. The user also reports that the `src/api/client.ts` file was missing locally and was created manually by moving the contents of a file named `src/api`. Inspect the live checkout; do not assume this has or has not been fixed.
 
 Acceptance criteria:
 
@@ -216,3 +216,31 @@ A mission is done only when:
 - Next approved action:
   - ...
 ```
+
+### 2026-11-29 — JWT refresh persistence and request-loop fix
+
+- Changes:
+  - Centralized authenticated request handling in `src/api/client.ts`; concurrent `401` responses share one refresh request, rotated access and refresh tokens are persisted before retry, requests retry at most once, and stale refresh responses cannot overwrite or clear a newer session.
+  - Consolidated session initialization in `src/contexts/AuthContext.tsx`; removed the second access-token effect that duplicated current-user requests and could trigger another refresh. Login now completes only after current-user retrieval succeeds.
+  - Added refresh regression tests in `tests/auth-refresh.test.mjs` and documented refresh behavior in `README.md`.
+- Backend contract verified from the live checkout:
+  - `POST /api/token/refresh/` uses SimpleJWT's built-in `TokenRefreshView`.
+  - `SIMPLE_JWT` enables `ROTATE_REFRESH_TOKENS` and `BLACKLIST_AFTER_ROTATION`; an old refresh token is therefore invalid after a successful rotation.
+  - No custom token refresh serializer was found. Concurrent refresh requests with the same old token can explain refresh `401`s; the exact four observed failures cannot be tied to individual requests without their Network initiators/payload history.
+- Commands:
+  - `node --test tests/auth-refresh.test.mjs` — EXECUTED; exit code: 0; five cases passed, including two concurrent user requests sharing one refresh, rotated-token persistence/use on retry, rejection termination, malformed rotation response handling, and protection of a newer session from late old refresh/retry responses.
+  - `npx tsc --noEmit --target es2022 --lib 'es2022,dom,dom.iterable' --module esnext --moduleResolution bundler --strict --skipLibCheck --jsx react-jsx --types vite/client src/api/client.ts src/contexts/AuthContext.tsx` — EXECUTED; exit code: 0; changed authentication files type-check.
+  - `npx eslint src/api/client.ts` and `npx eslint src/contexts/AuthContext.tsx --rule 'react-refresh/only-export-components: off'` — EXECUTED; exit code: 0.
+  - `npm run build` — EXECUTED; exit code: 2; blocked by existing JSX parse error in `src/pages/Robots.tsx:187` (unclosed `td`).
+  - `npm run lint` — EXECUTED; exit code: 1; same existing `Robots.tsx` parse error and `react-refresh/only-export-components` warning for the existing context/hook export shape.
+  - `git diff --check` — EXECUTED; exit code: 0.
+- Browser verification:
+  - ATTEMPTED but NOT VERIFIED: the local Vite page loaded, but the browser's mocked API route was not invoked and the login stayed pending; no browser request counts or successful browser login are claimed. No real backend credentials were available. The five regression tests use mocked HTTP responses; in the concurrency case their counts were 2 initial current-user requests, 1 refresh request, and 2 retries.
+- Blockers / backend dependencies:
+  - The actual 401 count and request-by-request cause need the browser Network initiators to confirm; source evidence supports stale rotated-token reuse and concurrent refreshes as causes.
+  - Full build/lint remain blocked by the unrelated pre-existing `Robots.tsx` syntax error. Backend repository changes present before this task were left untouched.
+- Acceptance criteria updated:
+  - Refresh rotation persistence, single-flight refresh, current-token retries, once-only retry, and invalid-refresh termination are covered by passing regression tests.
+  - Real login and browser Network behavior remain unverified; Mission 01 is not marked complete.
+- Next approved action:
+  - Verify one real login and refresh cycle in the browser against the backend after the existing `Robots.tsx` build blocker is addressed; do not start a later milestone.
