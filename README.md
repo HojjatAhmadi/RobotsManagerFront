@@ -2,7 +2,7 @@
 
 A Persian, right-to-left web interface for the Robots Manager platform. The frontend is built with React, TypeScript, Vite, and React Router. It is intended to authenticate users against the Django REST backend, show the robots available to the signed-in user, render each robot's input form from backend metadata, and submit and monitor robot executions.
 
-> **Project status:** Work in progress. The current frontend snapshot contains the original UI and an incomplete authentication integration. Do not treat the login, protected routes, robot catalogue, or execution flow as production-ready until the verification checklist below has been completed.
+> **Project status:** Authentication, live robot catalogue, dynamic robot forms, execution queueing, and owner-scoped execution history are implemented in the frontend. Captcha submission and status polling remain separate backend-dependent work.
 
 ## Technology
 
@@ -86,8 +86,9 @@ The backend is Django REST Framework with SimpleJWT. The following paths were co
 | Verify token | POST | `/api/token/verify/` | SimpleJWT token verification endpoint. |
 | Current user | GET | `/api/accounts/user/` | Returns `id`, `username`, `email`, `first_name`, `last_name`, `is_staff`, `is_superuser`, `is_active`, and `roles`. Send `Authorization: Bearer <access>`. |
 | Logout | GET (backend) / POST (frontend client) | `/api/accounts/user/logout/` | The GET route handles logout using a request body, which is unreliable. The backend POST handler is currently unimplemented, while the frontend sends POST. The frontend still clears local auth state on logout, but server-side token revocation is not verified. |
-| List robots and permissions | GET | `/api/robots/manage/` | Authenticated endpoint. Returns an array with `rid`, `name`, `description`, `execute_function`, `forms`, `type`, and `can_use`. |
-| Queue a robot execution | POST | `/api/robots/execution/` | Authenticated endpoint. Requires `rid`; accepts `inputs`. Returns execution data including `id`, `inputs`, `status`, and `console_log`; normally responds `202`. |
+| List robots and permissions | GET | `/api/robots/manage/` | Authenticated endpoint. Returns `rid`, `name`, `description`, `forms`, and `can_use`. Each form has `name`, `label`, `type`, `description`, `required`, `max_length`, `min_value`, `max_value`, `allowed_extensions`, and `max_file_size`. Supported types are `text`, `number`, and `file`. |
+| Queue a robot execution | POST | `/api/robots/execution/start/` | Authenticated endpoint. JSON requests send `{ "rid": ..., "inputs": { ... } }`. File requests use multipart data with `rid`, JSON-string `inputs`, and file parts named by the form field `name`. HTTP `202` means queued, not completed. |
+| Execution history | GET | `/api/robots/execution/` | Authenticated, user-scoped history, newest first, default limit of 50. Returns `id`, `robot`, `inputs`, `status`, `queued_at`, `started_at`, `finished_at`, and `console_log`. |
 | Submit execution captcha | POST | `/api/robots/execution/captcha/` | Current backend view expects `rid` as the execution identifier. Confirm and correct naming/ownership semantics with backend before wiring the UI. |
 | Submit execution credentials/captcha | PATCH | `/api/robots/execution/` | Current view expects `pk`, `captcha`, and optional `username`/`password`. Confirm security and ownership checks before use. |
 
@@ -128,8 +129,8 @@ Track detailed task status in [`AGENTS.md`](./AGENTS.md). High-level milestones:
 1. **Authentication foundation:** correct provider hierarchy, typed API client, login, session restoration, serialized refresh, logout contract, protected routes.
 2. **Robot catalogue:** load real robots from `/api/robots/manage/`, render loading/empty/error states, show backend-derived categories and access state, remove hard-coded robot data.
 3. **Dynamic robot forms:** render controls from each robot's `forms` schema, validate inputs, support file fields and submit the backend's expected `inputs` structure.
-4. **Execution lifecycle:** queue executions, display status/logs, handle captcha and execution errors, and refresh execution state using a backend-supported polling or push contract.
-5. **Account and administration:** user profile and, only after backend APIs exist, role/user administration and execution history.
+4. **Execution lifecycle:** queue executions and display execution history. The UI does not poll; history refreshes once after a successful `202` response. Captcha and status-polling work remain blocked pending confirmed contracts.
+5. **Account and administration:** user profile and, only after backend APIs exist, role/user administration. Execution-history display is implemented.
 6. **Quality and release:** accessibility, responsive RTL polish, automated tests, security review, environment/deployment documentation.
 
 ## Development rules

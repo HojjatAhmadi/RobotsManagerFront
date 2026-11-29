@@ -13,6 +13,13 @@ interface FormInputProps {
   max_size?: number;
   rows?: number;
   onChange?: (value: string | File) => void;
+  min?: number;
+  max?: number;
+  maxLength?: number;
+  accept?: string;
+  maxFileSizeBytes?: number;
+  required?: boolean;
+  disabled?: boolean;
 }
 
 export default function FormInput({
@@ -23,6 +30,13 @@ export default function FormInput({
   value,
   max_size = 0,
   onChange,
+  min,
+  max,
+  maxLength,
+  accept,
+  maxFileSizeBytes,
+  required,
+  disabled,
 }: FormInputProps) {
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
@@ -36,9 +50,11 @@ export default function FormInput({
   const handleFileSelect = (file: File | null) => {
     if (!file) return;
 
-    if (max_size > 0) {
-      if (file.size > max_size * 1024 * 1024) {
-        toastComp.error('حجم فایل نباید بیشتر از 5 مگابایت باشد!');
+    const configuredLimit = maxFileSizeBytes ?? (max_size > 0 ? max_size * 1024 * 1024 : 0);
+    if (configuredLimit > 0) {
+      if (file.size > configuredLimit) {
+        const megabytes = configuredLimit / (1024 * 1024);
+        toastComp.error(`حجم فایل نباید بیشتر از ${megabytes} مگابایت باشد!`);
         return;
       }
     }
@@ -103,6 +119,11 @@ export default function FormInput({
           <input
             ref={inputRef}
             type="file"
+            id={name}
+            name={name}
+            accept={accept}
+            required={required}
+            disabled={disabled}
             className="hidden"
             onChange={(e) => handleFileSelect(e.target.files?.[0] ?? null)}
           />
@@ -150,6 +171,11 @@ export default function FormInput({
           placeholder={placeholder}
           value={typeof value === 'string' ? value : ''}
           onChange={(e) => onChange && onChange(e.target.value)}
+          min={min}
+          max={max}
+          maxLength={maxLength}
+          required={required}
+          disabled={disabled}
           className={`
               w-full px-4 py-2.5
               rounded

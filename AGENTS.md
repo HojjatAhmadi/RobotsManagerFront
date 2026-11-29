@@ -104,40 +104,40 @@ Acceptance criteria:
 
 ### Mission 03 — Dynamic robot forms
 
-**Status: NOT STARTED.**
+**Status: IMPLEMENTED AND FOCUSED TESTS PASS.**
 
 Acceptance criteria:
 
-- [ ] Inspect actual `Form` model/schema and sample `forms` payloads first.
-- [ ] Define a typed, validated form-schema adapter; do not guess field types or required semantics.
-- [ ] Render supported controls based on backend schema.
-- [ ] Support file inputs only according to backend's accepted upload/content format.
-- [ ] Validate required fields and values before submission.
-- [ ] Serialize `inputs` exactly as the backend expects.
-- [ ] Show field-level and server validation errors accessibly.
+- [x] Inspect actual `Form` model/schema and sample `forms` payloads first.
+- [x] Define a typed, validated form-schema adapter; unsupported types are reported instead of coerced.
+- [x] Render supported `text`, `number`, and `file` controls based on backend schema.
+- [x] Support file inputs with configured extension and byte-size constraints.
+- [x] Validate required fields and values before submission.
+- [x] Serialize JSON `inputs` and multipart file parts exactly for the confirmed API.
+- [x] Show validation and server errors in accessible inline/toast UI.
 
 ### Mission 04 — Execution lifecycle
 
-**Status: NOT STARTED.**
+**Status: QUEUEING AND HISTORY IMPLEMENTED; POLLING/CAPTCHA BLOCKED.**
 
 Acceptance criteria:
 
-- [ ] Start execution using the confirmed endpoint and payload.
-- [ ] Display execution ID and backend status values without inventing states.
-- [ ] Confirm whether status/log polling endpoint exists; backend snapshot does not establish a dedicated GET status endpoint.
-- [ ] Do not implement polling against a nonexistent endpoint. Request backend API work if needed.
-- [ ] Handle queued/running/success/failure/captcha states only when supported by actual backend state model.
-- [ ] Submit captcha using confirmed execution identifier and ownership-checked backend endpoint.
-- [ ] Never expose credentials in logs, toast messages, URLs, or persisted browser storage.
-- [ ] Stop polling on terminal states, unmount, or logout; use bounded retry/backoff.
+- [x] Start execution using `POST /api/robots/execution/start/` and JSON/multipart payloads.
+- [x] Display execution ID and returned status values; known values are Persian labels.
+- [x] Confirm that no dedicated status polling endpoint is implemented or assumed.
+- [x] Do not poll; refresh history once after a successful `202`.
+- [ ] Handle captcha state submission until ownership-checked backend captcha/PATCH contracts exist.
+- [ ] Implement status polling only after a backend endpoint is confirmed.
+- [x] Never expose uploaded file content or credentials in logs/persistence.
+- [x] Stop polling is satisfied by intentionally implementing no polling.
 
 ### Mission 05 — Account, roles, administration
 
-**Status: NOT STARTED / BACKEND DEPENDENT.**
+**Status: EXECUTION HISTORY IMPLEMENTED; PROFILE AND ADMINISTRATION REMAIN BACKEND DEPENDENT.**
 
 - [ ] Profile view using current-user endpoint.
 - [ ] User/role administration only after backend routes, permissions, and schemas exist.
-- [ ] Execution history only after backend list/filter endpoints exist.
+- [x] Execution history uses `GET /api/robots/execution/` and replaces the list after successful queue responses.
 - [ ] No speculative CRUD UI backed by mock requests.
 
 ### Mission 06 — Quality and release
@@ -303,3 +303,53 @@ A mission is done only when:
   - The version increment is one MINOR release (`0.0.5` → `0.1.0`); no extra PATCH bump was applied.
 - Next approved action:
   - This scope is complete. Suitable files were committed separately; generated reports/archive/pager output and unrelated backend changes remain untouched. Nothing was pushed.
+
+### 2026-11-29 — Dynamic robot forms, execution queueing, and history
+
+- Changes:
+  - Added typed robot form, robot, and execution DTOs plus guarded runtime response parsing.
+  - Added `getExecutions()` and JSON/multipart `startRobotExecution()` methods to the centralized API client.
+  - Added pure dynamic-form validation and the Persian `RobotExecutionForm` component.
+  - Replaced the fake Robots catalogue/modal with live API-backed catalogue and independent execution-history loading states.
+  - Refreshed history after successful queue acceptance and left the modal open with a toast on submission errors.
+  - Documented JSON/multipart execution and owner-scoped history contracts; no captcha or polling UI was added.
+- Commands:
+  - `npm ci` — EXECUTED in isolated worktree; exit code: 0; 254 packages installed.
+  - `node --test tests/robot-execution-api.test.mjs` — EXECUTED; exit code: 0 after implementation; 5 API contract cases passed.
+  - `node --test tests/robot-execution-form.test.mjs` — EXECUTED; exit code: 0; 4 validation cases passed.
+  - `node --test tests/robots-page-import.test.mjs tests/auth-refresh.test.mjs` — EXECUTED; exit code: 0; 7 tests passed.
+  - `npx eslint src/components/form-input.tsx src/components/robot-form-validation.ts src/components/robot-execution-form.tsx` — EXECUTED; exit code: 0.
+  - `npx eslint src/pages/Robots.tsx` — EXECUTED; exit code: 0.
+- Browser verification:
+  - EXECUTED with Playwright browser mocks at `http://127.0.0.1:5175/all/robots/`.
+  - Verified live protected rendering with text/number/file, empty-form, and locked robot mock schemas.
+  - Verified required-field validation, empty-form queueing, queued-not-completed toast wording, modal close, and disabled locked execution.
+  - A React setState-in-render console warning appeared from the existing ToastContainer/Toast interaction; it was recorded and not modified in this scope.
+- Blockers / backend dependencies:
+  - Real backend credential login and live multipart/captcha behavior remain unverified.
+  - Polling and captcha/PATCH UI remain blocked by ownership-contract review and missing dedicated status contract.
+  - Full build/lint will be verified in Task 5 and existing unrelated blockers will be reported separately.
+- Acceptance criteria updated:
+  - Mission 03 dynamic forms are implemented and focused tests pass.
+  - Mission 04 queueing and history are implemented; polling/captcha remain unimplemented.
+  - Mission 05 execution-history slice is implemented; profile/admin work remains blocked.
+- Next approved action:
+  - Complete full verification, backend contract tests, final review, and individual commits before branch finish.
+
+### 2026-11-29 — Final dynamic execution verification
+
+- Changes:
+  - Finalized verification evidence for the dynamic robot forms, execution queueing, and history mission.
+- Commands:
+  - `node --test tests/robot-execution-api.test.mjs tests/robot-execution-form.test.mjs tests/auth-refresh.test.mjs tests/robots-page-import.test.mjs` — EXECUTED; exit code: 0; 16 tests passed.
+  - `npm run build` — EXECUTED; exit code: 2; blocked by the existing `src/pages/Home.tsx:64` button/form event-handler type mismatch.
+  - `npm run lint` — EXECUTED; exit code: 1; blocked by the existing `src/contexts/AuthContext.tsx:161` fast-refresh export rule.
+  - Targeted ESLint for `src/api/robot-types.ts`, `src/api/client.ts`, the three form components, and `src/pages/Robots.tsx` — EXECUTED; exit code: 0.
+  - Backend execution tests — NOT VERIFIED; `python manage.py test ...` exited 1 because the local Python environment has no `rest_framework` module.
+  - Browser smoke — EXECUTED with mock APIs at `http://127.0.0.1:5175/all/robots/`; protected render, locked row, empty form, validation, queued toast, and modal close were observed.
+- Blockers:
+  - The build and full lint are blocked by unrelated existing source issues listed above.
+  - Live backend credentials and Django `djangorestframework` environment remain unavailable for live/backend verification.
+- Acceptance criteria updated:
+  - Full focused frontend suite passes and all mission files are committed separately on `feature/dynamic-robot-forms-history`.
+  - Browser verification is limited to safe API mocks; real login/multipart/captcha remain unverified.
