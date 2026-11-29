@@ -85,7 +85,7 @@ The backend is Django REST Framework with SimpleJWT. The following paths were co
 | Refresh access token | POST | `/api/token/refresh/` | JSON `{ "refresh": "..." }`; SimpleJWT response configuration determines whether a rotated refresh token is also returned. |
 | Verify token | POST | `/api/token/verify/` | SimpleJWT token verification endpoint. |
 | Current user | GET | `/api/accounts/user/` | Returns `id`, `username`, `email`, `first_name`, `last_name`, `is_staff`, `is_superuser`, `is_active`, and `roles`. Send `Authorization: Bearer <access>`. |
-| Logout | GET | `/api/accounts/user/logout/` | **Known backend contract defect:** view reads `request.data['refresh']` from a GET request. GET request bodies are not reliably supported. Backend should be changed to POST with JSON `{ "refresh": "..." }`, plus authentication/ownership validation and documented status codes. |
+| Logout | GET (backend) / POST (frontend client) | `/api/accounts/user/logout/` | The GET route handles logout using a request body, which is unreliable. The backend POST handler is currently unimplemented, while the frontend sends POST. The frontend still clears local auth state on logout, but server-side token revocation is not verified. |
 | List robots and permissions | GET | `/api/robots/manage/` | Authenticated endpoint. Returns an array with `rid`, `name`, `description`, `execute_function`, `forms`, `type`, and `can_use`. |
 | Queue a robot execution | POST | `/api/robots/execution/` | Authenticated endpoint. Requires `rid`; accepts `inputs`. Returns execution data including `id`, `inputs`, `status`, and `console_log`; normally responds `202`. |
 | Submit execution captcha | POST | `/api/robots/execution/captcha/` | Current backend view expects `rid` as the execution identifier. Confirm and correct naming/ownership semantics with backend before wiring the UI. |
@@ -94,9 +94,9 @@ The backend is Django REST Framework with SimpleJWT. The following paths were co
 ### API contract caveats
 
 - `role/urls.py` currently exposes no role-management endpoints. Do not invent role CRUD APIs in the frontend.
-- The current robot-list view's `can_use` calculation appears inconsistent: it compares a robot primary key against IDs from `RobotPermission`. Backend permission logic must be corrected/confirmed before treating `can_use` as authoritative.
+- The robot-list view maps `can_use` from the authenticated user's exact role to `RobotPermission.robot_id`, considering only rows where `can_execute=True`. Treat this response field as a UI hint; execution endpoints must enforce authorization independently.
 - The execution view shown in the backend snapshot does not visibly enforce authenticated-user ownership when retrieving an execution for captcha/PATCH operations. Treat this as a backend security blocker; do not work around it in the client.
-- The current logout GET-with-body contract is not reliable. Keep the issue documented until the backend changes and the new contract is verified.
+- Logout server-side revocation remains blocked by the backend's unimplemented POST handler and unreliable GET-with-body contract. `AuthContext.logout()` clears local tokens even when that request fails; do not claim server-side revocation until the API contract is fixed and verified.
 - Re-check the live backend and its tests/OpenAPI schema before implementing or changing any endpoint. This table is a snapshot, not permission to assume the API cannot change.
 
 ## Authentication design target
