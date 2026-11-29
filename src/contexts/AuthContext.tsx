@@ -1,4 +1,4 @@
-import React, {createContext, useCallback, useContext, useEffect, useState} from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import apiClient from '../api/client';
 
 type AuthContextType = {
@@ -18,50 +18,75 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<Record<string, unknown> | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false); // Changed from true to false
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false); // Add this to prevent multiple refreshes
 
-  // Load tokens from localStorage on mount
   useEffect(() => {
-    const stored = apiClient.getStoredTokens();
-    setAccessToken(stored.access || null);
-    setRefreshToken(stored.refresh || null);
+    let active = true;
 
-    if (stored.access) {
-      // Attempt to get user info to verify token validity
-      apiClient.getCurrentUser(stored.access).then(userData => {
-        setUser(userData);
-        setIsLoading(false); // Set to false after initial check
-      }).catch(() => {
-        // Token may be expired or invalid; clear and try refresh
-        apiClient.refreshToken(stored.refresh || '').then(() => {
-          setIsLoading(false);
-        }).catch(() => {
-          apiClient.clearTokens();
+    const initializeSession = async () => {
+      const stored = apiClient.getStoredTokens();
+      setAccessToken(stored.access);
+      setRefreshToken(stored.refresh);
+
+      if (!stored.access && !stored.refresh) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        if (!stored.access && stored.refresh) {
+          await apiClient.refreshToken(stored.refresh);
+        }
+        const userData = await apiClient.getCurrentUser();
+        const current = apiClient.getStoredTokens();
+        if (active) {
+          setUser(userData);
+          setAccessToken(current.access);
+          setRefreshToken(current.refresh);
+        }
+      } catch (err) {
+        const current = apiClient.getStoredTokens();
+        if (active) {
           setUser(null);
-          setAccessToken(null);
-          setRefreshToken(null);
+          setAccessToken(current.access);
+          setRefreshToken(current.refresh);
+          setError(err instanceof Error ? err.message : 'Session initialization failed');
+        }
+      } finally {
+        if (active) {
           setIsLoading(false);
-        });
-      });
-    } else {
-      setIsLoading(false); // Ensure isLoading is false when no tokens exist
-    }
+        }
+      }
+    };
+
+    void initializeSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await apiClient.login(username, password);
-      setAccessToken(data.access);
-      setRefreshToken(data.refresh);
-      apiClient.storeTokens(data.access, data.refresh);
-      setUser(null); // will be refreshed below
-      setError(null);
+      const tokens = await apiClient.login(username, password);
+      apiClient.storeTokens(tokens.access, tokens.refresh);
+      setAccessToken(tokens.access);
+      setRefreshToken(tokens.refresh);
+
+      const userData = await apiClient.getCurrentUser();
+      const current = apiClient.getStoredTokens();
+      setUser(userData);
+      setAccessToken(current.access);
+      setRefreshToken(current.refresh);
     } catch (err) {
+      apiClient.clearTokens();
+      setUser(null);
+      setAccessToken(null);
+      setRefreshToken(null);
       setError(err instanceof Error ? err.message : 'Login failed');
+      throw err;
     } finally {
       setIsLoading(false);
     }
@@ -71,59 +96,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(true);
     setError(null);
     try {
-      if (refreshToken) {
-        await apiClient.logout(refreshToken);
+      const stored = apiClient.getStoredTokens();
+      if (stored.refresh) {
+        await apiClient.logout(stored.refresh);
       }
-      setUser(null);
-      setAccessToken(null);
-      setRefreshToken(null);
-      apiClient.clearTokens();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Logout failed');
     } finally {
+      apiClient.clearTokens();
+      setUser(null);
+      setAccessToken(null);
+      setRefreshToken(null);
       setIsLoading(false);
     }
-  }, [refreshToken]);
+  }, []);
 
   const refreshSession = useCallback(async () => {
-    if (isRefreshing) return; // Prevent multiple concurrent refreshes
-    setIsRefreshing(true);
+    setIsLoading(true);
     setError(null);
     try {
-      if (refreshToken) {
-        const data = await apiClient.refreshToken(refreshToken);
-        setAccessToken(data.access);
-        setRefreshToken(data.refresh);
-        apiClient.storeTokens(data.access, data.refresh);
-        setUser(null); // will refetch
-        const userData = await apiClient.getCurrentUser(data.access);
-        setUser(userData);
+      const stored = apiClient.getStoredTokens();
+      if (!stored.refresh) {
+        throw new Error('No refresh token is available');
       }
+      await apiClient.refreshToken(stored.refresh);
+      const userData = await apiClient.getCurrentUser();
+      const current = apiClient.getStoredTokens();
+      setUser(userData);
+      setAccessToken(current.access);
+      setRefreshToken(current.refresh);
     } catch (err) {
+      const current = apiClient.getStoredTokens();
+      if (!current.access || !current.refresh) {
+        apiClient.clearTokens();
+        setUser(null);
+        setAccessToken(null);
+        setRefreshToken(null);
+      }
       setError(err instanceof Error ? err.message : 'Session refresh failed');
+      throw err;
     } finally {
       setIsLoading(false);
-      setIsRefreshing(false);
     }
-  }, [refreshToken, isRefreshing]);
-
-  // Effect to keep user in sync when access token changes
-  useEffect(() => {
-    if (accessToken) {
-      apiClient.getCurrentUser(accessToken).then(userData => {
-        setUser(userData);
-      }).catch(() => {
-        // token invalid, try refresh
-        if (refreshToken) {
-          refreshSession();
-        } else {
-          logout();
-        }
-      });
-    } else {
-      setUser(null);
-    }
-  }, [accessToken, logout, refreshSession, refreshToken]);
+  }, []);
 
   return (
     <AuthContext.Provider
