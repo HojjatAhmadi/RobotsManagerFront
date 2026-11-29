@@ -274,3 +274,32 @@ A mission is done only when:
   - Overall project build is not fully green because of the separate Home type error.
 - Next approved action:
   - Address the Home type error in a separately approved task if a clean full-project build is required.
+
+### 2026-11-29 — Robot permissions, logout, and frontend version
+
+- Changes:
+  - Corrected `/api/robots/manage/` permission mapping to use the authenticated user's `roles_id` and `RobotPermission.robot_id`, including only permissions with `can_execute=True`.
+  - Added endpoint tests for an allowed robot, a same-named unrelated role, and a non-executable permission.
+  - Added a Persian logout button to the Robots page. It calls `AuthContext.logout()` and navigates to `/`; token clearing remains owned by the auth context/API client.
+  - Updated README contract notes for robot permissions and the actual logout-method mismatch.
+  - Bumped the frontend from `0.0.5` to `0.1.0` and synchronized both package manifests. The prior lockfile version was `0.0.2`.
+- Commands:
+  - `python manage.py test robot.tests.RobotsViewPermissionTests --verbosity 2` — EXECUTED; exit code: 0 after the fix; all three endpoint regression tests passed. Before the fix, all three failed for the expected permission-mapping reasons.
+  - `npm run build` — EXECUTED; exit code: 2; blocked by the existing `src/pages/Home.tsx:64` click-handler type mismatch.
+  - `npm run lint` — EXECUTED; exit code: 1; blocked by the existing `react-refresh/only-export-components` error in `src/contexts/AuthContext.tsx`.
+  - `node --test tests/auth-refresh.test.mjs tests/robots-page-import.test.mjs` — EXECUTED; exit code: 0; six tests passed. Output included a non-fatal Vite WebSocket-port-in-use warning and stale Browserslist data warning.
+  - Focused `npx tsc` for `src/pages/Robots.tsx` with `--allowImportingTsExtensions` — EXECUTED; exit code: 0.
+  - `npx eslint src/pages/Robots.tsx` — EXECUTED; exit code: 0.
+  - `git diff --check` — frontend passed; backend reported pre-existing trailing whitespace in the user's modified `robots_manager/settings.py`, which was left untouched.
+- Browser verification:
+  - EXECUTED at `http://localhost:5173/all/robots/`: before the change, no `خروج` button was present; after the change, the control appeared.
+  - Clicking `خروج` navigated to `/`, and both auth token storage keys were absent afterward. Navigating directly back to `/all/robots/` redirected to `/`.
+  - The backend logout POST returned HTTP 500 because its current POST handler is a stub. Local logout still completed; server-side token revocation is NOT VERIFIED and remains blocked by the backend contract.
+- Blockers:
+  - Full build and lint remain blocked by the unrelated Home handler and AuthContext lint issues above.
+  - Backend logout revocation remains unavailable through the frontend's POST contract; do not claim server-side revocation.
+- Acceptance criteria updated:
+  - Permission mapping, exact role association, `can_execute`, local logout, redirect, token clearing, and protected-route behavior were verified.
+  - The version increment is one MINOR release (`0.0.5` → `0.1.0`); no extra PATCH bump was applied.
+- Next approved action:
+  - This scope is complete. Suitable files were committed separately; generated reports/archive/pager output and unrelated backend changes remain untouched. Nothing was pushed.
