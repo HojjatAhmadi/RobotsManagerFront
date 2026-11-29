@@ -1,3 +1,10 @@
+import type {
+  RobotApiItem,
+  RobotExecution,
+  RobotExecutionSubmission,
+  RobotFormField,
+} from './robot-types';
+
 type TokenPair = {
   access: string;
   refresh: string;
@@ -19,10 +26,24 @@ let refreshInFlight: { refresh: string; promise: Promise<TokenPair> } | null = n
 
 async function responseError(response: Response, fallback: string): Promise<ApiError> {
   const data: unknown = await response.json().catch(() => null);
-  const detail = typeof data === 'object' && data !== null && 'detail' in data
-    ? data.detail
-    : null;
-  return new ApiError(typeof detail === 'string' ? detail : fallback, response.status);
+  if (typeof data === 'object' && data !== null) {
+    if ('detail' in data && typeof data.detail === 'string') {
+      return new ApiError(data.detail, response.status);
+    }
+    if ('error' in data && typeof data.error === 'string') {
+      return new ApiError(data.error, response.status);
+    }
+    if ('inputs' in data) {
+      const inputs = data.inputs;
+      if (typeof inputs === 'string') {
+        return new ApiError(inputs, response.status);
+      }
+      if (Array.isArray(inputs) && inputs.every((item) => typeof item === 'string')) {
+        return new ApiError(inputs.join('؛ '), response.status);
+      }
+    }
+  }
+  return new ApiError(fallback, response.status);
 }
 
 function getStoredTokens(): { access: string | null; refresh: string | null } {
@@ -177,6 +198,108 @@ async function authenticatedFetch(path: string, init: RequestInit = {}): Promise
   return response;
 }
 
+function isNullableNumberOrString(value: unknown): value is number | string | null {
+  return value === null || typeof value === 'number' || typeof value === 'string';
+}
+
+function parseRobotFormField(value: unknown): RobotFormField {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Invalid robot form field');
+  }
+  const field = value as Record<string, unknown>;
+  if (
+    typeof field.name !== 'string'
+    || typeof field.label !== 'string'
+    || typeof field.type !== 'string'
+    || typeof field.description !== 'string'
+    || typeof field.required !== 'boolean'
+  ) {
+    throw new Error('Invalid robot form field');
+  }
+  if (
+    (field.max_length !== null && typeof field.max_length !== 'number')
+    || !isNullableNumberOrString(field.min_value)
+    || !isNullableNumberOrString(field.max_value)
+    || (
+      field.allowed_extensions !== null
+      && (
+        !Array.isArray(field.allowed_extensions)
+        || !field.allowed_extensions.every((item) => typeof item === 'string')
+      )
+    )
+    || (field.max_file_size !== null && typeof field.max_file_size !== 'number')
+  ) {
+    throw new Error('Invalid robot form constraints');
+  }
+  return {
+    name: field.name,
+    label: field.label,
+    type: field.type,
+    description: field.description,
+    required: field.required,
+    max_length: field.max_length as number | null,
+    min_value: field.min_value,
+    max_value: field.max_value,
+    allowed_extensions: field.allowed_extensions as string[] | null,
+    max_file_size: field.max_file_size as number | null,
+  };
+}
+
+function parseRobot(value: unknown): RobotApiItem {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Invalid robot response');
+  }
+  const robot = value as Record<string, unknown>;
+  if (
+    typeof robot.rid !== 'number'
+    || typeof robot.name !== 'string'
+    || typeof robot.description !== 'string'
+    || !Array.isArray(robot.forms)
+    || (robot.can_use !== 0 && robot.can_use !== 1)
+  ) {
+    throw new Error('Invalid robot response');
+  }
+  return {
+    rid: robot.rid,
+    name: robot.name,
+    description: robot.description,
+    forms: robot.forms.map(parseRobotFormField),
+    can_use: robot.can_use,
+  };
+}
+
+function parseExecution(value: unknown): RobotExecution {
+  if (typeof value !== 'object' || value === null) {
+    throw new Error('Invalid execution response');
+  }
+  const execution = value as Record<string, unknown>;
+  if (
+    typeof execution.id !== 'number'
+    || typeof execution.robot !== 'number'
+    || typeof execution.status !== 'string'
+  ) {
+    throw new Error('Invalid execution response');
+  }
+  for (const key of ['queued_at', 'started_at', 'finished_at']) {
+    if (execution[key] !== null && typeof execution[key] !== 'string') {
+      throw new Error('Invalid execution timestamp');
+    }
+  }
+  if (typeof execution.console_log !== 'string') {
+    throw new Error('Invalid execution console log');
+  }
+  return {
+    id: execution.id,
+    robot: execution.robot,
+    inputs: execution.inputs,
+    status: execution.status,
+    queued_at: execution.queued_at as string | null,
+    started_at: execution.started_at as string | null,
+    finished_at: execution.finished_at as string | null,
+    console_log: execution.console_log,
+  };
+}
+
 const apiClient = {
   async login(username: string, password: string): Promise<TokenPair> {
     const response = await fetch(`${API_ROOT}/token/`, {
@@ -225,12 +348,57 @@ const apiClient = {
     }
   },
 
-  async getRobots(): Promise<unknown> {
+  async getRobots(): Promise<RobotApiItem[]> {
     const response = await authenticatedFetch('/robots/manage/');
     if (!response.ok) {
       throw await responseError(response, 'Failed to fetch robots');
     }
-    return await response.json();
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) {
+      throw new Error('Invalid robots response');
+    }
+    return data.map(parseRobot);
+  },
+
+  async getExecutions(): Promise<RobotExecution[]> {
+    const response = await authenticatedFetch('/robots/execution/');
+    if (!response.ok) {
+      throw await responseError(response, 'Failed to fetch execution history');
+    }
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) {
+      throw new Error('Invalid execution history response');
+    }
+    return data.map(parseExecution);
+  },
+
+  async startRobotExecution(
+    rid: number,
+    submission: RobotExecutionSubmission,
+  ): Promise<RobotExecution> {
+    let init: RequestInit;
+    if (Object.keys(submission.files).length === 0) {
+      init = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rid, inputs: submission.inputs }),
+      };
+    } else {
+      const body = new FormData();
+      body.append('rid', String(rid));
+      body.append('inputs', JSON.stringify(submission.inputs));
+      for (const [name, file] of Object.entries(submission.files)) {
+        body.append(name, file);
+      }
+      init = { method: 'POST', body };
+    }
+
+    const response = await authenticatedFetch('/robots/execution/start/', init);
+    if (!response.ok) {
+      throw await responseError(response, 'Failed to start robot execution');
+    }
+    const data: unknown = await response.json();
+    return parseExecution(data);
   },
 
   storeTokens(access: string, refresh: string): void {
