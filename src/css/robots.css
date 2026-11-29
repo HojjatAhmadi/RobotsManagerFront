@@ -1,0 +1,9 @@
+.table-center{
+    width: 500px;
+}
+
+@media only screen and (max-width: 768px) {
+    .table-center{
+        width: 90%;
+    }
+}
