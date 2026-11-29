@@ -1,11 +1,54 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Download, HelpCircle, Play } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import GlassRobotButton from "../components/glass-robot.tsx";
+import apiClient from "../api/client";
 import '../css/robots.css'
 import FormInput from "../components/form-input.tsx";
 import Modal from '../components/modal.tsx'
 import type { ReactNode } from 'react';
+
+interface Robot {
+    id: number;
+    name: string;
+    icon: ReactNode;
+    description: string;
+    locked: boolean;
+}
+
+interface RobotApiItem {
+    rid: number;
+    name: string;
+    description: string;
+    can_use: 0 | 1;
+}
+
+function isRobotApiItem(value: unknown): value is RobotApiItem {
+    return typeof value === 'object'
+        && value !== null
+        && 'rid' in value
+        && typeof value.rid === 'number'
+        && 'name' in value
+        && typeof value.name === 'string'
+        && 'description' in value
+        && typeof value.description === 'string'
+        && 'can_use' in value
+        && (value.can_use === 0 || value.can_use === 1);
+}
+
+function mapRobots(data: unknown): Robot[] {
+    if (!Array.isArray(data) || !data.every(isRobotApiItem)) {
+        throw new Error('Invalid robots response');
+    }
+
+    return data.map((robot) => ({
+        id: robot.rid,
+        name: robot.name,
+        icon: <Download size={34} />,
+        description: robot.description,
+        locked: robot.can_use !== 1,
+    }));
+}
 
 export default function Robots() {
     const [activeRobot, setActiveRobot] = useState<number | null>(null);
@@ -15,25 +58,25 @@ export default function Robots() {
     const [robots, setRobots] = useState<Robot[]>([]);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const fetchRobots = async () => {
-            try {
-                setIsLoading(true);
-                setError(null);
-                const data = await apiClient.getRobots();
-                setRobots(data);
-            } catch (err) {
-                setError(err instanceof Error ? err.message : 'Failed to fetch robots');
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchRobots();
+    const fetchRobots = useCallback(async () => {
+        try {
+            setIsLoading(true);
+            setError(null);
+            const data = await apiClient.getRobots();
+            setRobots(mapRobots(data));
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Failed to fetch robots');
+        } finally {
+            setIsLoading(false);
+        }
     }, []);
 
+    useEffect(() => {
+        void fetchRobots();
+    }, [fetchRobots]);
+
     const robotStart = (id: number) => {
-        const current_row = robots[id - 1];
+        const current_row = robots.find((robot) => robot.id === id);
         const fiels_robots = [
             { name: "file_upload", label: "اکسل ورودی", type: 'file' },
             { name: "nimsal", label: "نیمسال ورودی", type: 'number' },
@@ -74,7 +117,7 @@ export default function Robots() {
                 <div className="text-center py-10">
                     <p className="text-xl text-red-500">{error}</p>
                     <button
-                        onClick={fetchRobots}
+                        onClick={() => void fetchRobots()}
                         className="mt-4 bg-green-500/30 hover:bg-green-500/50 rounded-lg px-4 py-2"
                     >
                         Retry
@@ -199,6 +242,7 @@ export default function Robots() {
                                             header={"اجرای ربات" + " " + row.name}
                                             content={robotContext}
                                         />
+                                        </td>
                                     </motion.tr>
                                 ))}
                                 </tbody>
